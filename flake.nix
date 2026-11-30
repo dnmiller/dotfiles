@@ -94,6 +94,7 @@
         # These are the packages in snacks' math template.
         (texliveBasic.withPackages (ps: with ps; [ standalone preview varwidth xkeyval amsmath amsfonts mathtools xcolor ]))
         imagemagick
+        ghostscript # magick reads PDFs through gs
       ] ++ lib.optionals stdenv.hostPlatform.isLinux [
         xdg-utils # xdg-open; macOS has `open`
       ];
