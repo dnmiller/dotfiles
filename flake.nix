@@ -88,6 +88,12 @@
         fzf
         lazygit
         tree-sitter
+        # snacks.nvim renders markdown math as images: LaTeX -> PDF -> PNG.
+        # pdflatex rather than tectonic: snacks tries tectonic first, and
+        # tectonic downloads packages from a server that rate-limits (HTTP 429).
+        # These are the packages in snacks' math template.
+        (texliveBasic.withPackages (ps: with ps; [ standalone preview varwidth xkeyval amsmath amsfonts mathtools xcolor ]))
+        imagemagick
       ] ++ lib.optionals stdenv.hostPlatform.isLinux [
         xdg-utils # xdg-open; macOS has `open`
       ];

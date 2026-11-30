@@ -18,6 +18,7 @@ return {
         "nix",
         "markdown",
         "markdown_inline",
+        "latex", -- math in markdown, for snacks.nvim images
       },
     },
     init = function()
