@@ -52,11 +52,32 @@ local function fallback_cell_size()
   end
 end
 
+-- snacks wraps every formula in \[...\] and trims the image to its ink, then
+-- stretches inline math to one text row, so a lone $x$ came out about twice
+-- as big as $q_m = S q$. Typeset each formula as a box with a \mathstrut
+-- instead, and keep that box (no -trim), so simple formulas share a height.
+-- \mbox keeps long formulas on one line, as display math would.
+local math_tpl = [[
+  \documentclass[preview,border=0pt,varwidth,12pt]{standalone}
+  \usepackage{${packages}}
+  \begin{document}
+  \renewcommand\[{\noindent\mbox\bgroup$\displaystyle\mathstrut}
+  \renewcommand\]{$\egroup}
+  ${header}
+  { \${font_size} \selectfont
+    \color[HTML]{${color}}
+  ${content}}
+  \end{document}]]
+
 return {
   {
     "folke/snacks.nvim",
     opts = function(_, opts)
-      opts.image = { enabled = true }
+      opts.image = {
+        enabled = true,
+        math = { latex = { tpl = math_tpl } },
+        convert = { magick = { math = { "-density", 192, "{src}[{page}]" } } },
+      }
       if not vim.env.SNACKS_GHOSTTY then
         detect_ghostty_through_tmux()
       end
