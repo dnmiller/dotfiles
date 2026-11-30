@@ -69,6 +69,33 @@ local math_tpl = [[
   ${content}}
   \end{document}]]
 
+-- Inline math is squeezed to one row, but display math is drawn at its natural
+-- size, about twice as big. Size every formula image so that one \mathstrut
+-- (1em, and \Large in the 12pt class is 17.28pt) is one text row, so display
+-- and inline math match. The 0.95 keeps an image exactly that tall from
+-- rounding up to two rows.
+local strut_pt = 17.28
+local function math_rows_match_text()
+  local util = require("snacks.image.util")
+  local fit = util.fit
+  util.fit = function(file, cells, opts)
+    local info = opts and opts.info
+    if not (info and file:find("%.math%.png$") and info.dpi.height > 0) then
+      return fit(file, cells, opts)
+    end
+    local t = require("snacks.image.terminal").size()
+    local rows = info.size.height / info.dpi.height * 72 / strut_pt * 0.95
+    local height = rows * t.cell_height
+    local px = 96 * t.scale -- fit() turns size / dpi * 96 * scale into pixels
+    return fit(file, cells, {
+      info = {
+        size = { width = height * info.size.width / info.size.height, height = height },
+        dpi = { width = px, height = px },
+      },
+    })
+  end
+end
+
 return {
   {
     "folke/snacks.nvim",
@@ -82,6 +109,7 @@ return {
         detect_ghostty_through_tmux()
       end
       fallback_cell_size()
+      math_rows_match_text()
     end,
   },
   {
