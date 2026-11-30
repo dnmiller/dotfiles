@@ -6,14 +6,33 @@
 
 -- Under tmux, snacks asks the terminal for its name, but tmux answers for
 -- itself, so Ghostty is never detected. Ask tmux which terminal the client uses.
+-- In the dev-env tmux container, tmux runs on the host and each pane passes
+-- that answer in as DEV_ENV_TMUX_CLIENT_TERM (see dev_env_tmux.sh).
+local function tmux_client_term()
+  if vim.env.DEV_ENV_TMUX_CLIENT_TERM then
+    return vim.env.DEV_ENV_TMUX_CLIENT_TERM
+  end
+  if vim.env.TMUX then
+    local client = vim.fn.system({ "tmux", "display-message", "-p", "#{client_termname} #{client_termtype}" })
+    return vim.v.shell_error == 0 and client or nil
+  end
+end
+
 -- SNACKS_SSH makes snacks send the image data rather than a file path: the
 -- client may be on another machine (Mac -> ssh -> docker exec), where that
 -- path doesn't exist, and snacks only knows that from SSH_* variables.
 local function detect_ghostty_through_tmux()
-  local client = vim.fn.system({ "tmux", "display-message", "-p", "#{client_termname} #{client_termtype}" })
-  if vim.v.shell_error == 0 and client:lower():find("ghostty") then
-    vim.env.SNACKS_GHOSTTY = "1"
-    vim.env.SNACKS_SSH = vim.env.SNACKS_SSH or "1"
+  local client = tmux_client_term()
+  if not (client and client:lower():find("ghostty")) then
+    return
+  end
+  vim.env.SNACKS_GHOSTTY = "1"
+  vim.env.SNACKS_SSH = vim.env.SNACKS_SSH or "1"
+  -- snacks wraps its escape codes for tmux passthrough only when $TMUX is set.
+  if not vim.env.TMUX then
+    require("snacks.image.terminal").transform = function(data)
+      return "\027Ptmux;" .. data:gsub("\027", "\027\027") .. "\027\\"
+    end
   end
 end
 
@@ -38,7 +57,7 @@ return {
     "folke/snacks.nvim",
     opts = function(_, opts)
       opts.image = { enabled = true }
-      if vim.env.TMUX and not vim.env.SNACKS_GHOSTTY then
+      if not vim.env.SNACKS_GHOSTTY then
         detect_ghostty_through_tmux()
       end
       fallback_cell_size()
