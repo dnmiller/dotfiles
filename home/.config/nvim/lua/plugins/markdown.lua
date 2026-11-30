@@ -70,8 +70,9 @@ return {
     opts = {
       -- Math is snacks' job; this one would only add a Unicode approximation.
       latex = { enabled = false },
-      -- autocmds.lua keeps markdown at conceallevel=0 so backticks stay visible.
-      win_options = { conceallevel = { rendered = 0 } },
+      -- Keep ``` fence lines visible, like the rest of the markdown syntax
+      -- (see autocmds.lua).
+      code = { border = "none", conceal_delimiters = false },
     },
   },
 }

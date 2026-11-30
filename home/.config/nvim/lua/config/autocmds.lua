@@ -47,41 +47,26 @@ vim.api.nvim_create_autocmd("FileType", {
 })
 
 -- LazyVim sets conceallevel=2, and markdown's treesitter highlights use it to
--- hide the backticks around `inline code` and ``` fences (revealed only on the
--- cursor line). The characters are still in the file, they just aren't drawn.
--- conceallevel is window-local and something keeps setting it back, so keep it
--- at 0 for markdown windows: apply it on every event that can show a markdown
--- buffer, and undo any later change via OptionSet. Deferred with vim.schedule
--- so it runs after whichever handler set the value.
--- (This also means <leader>uc cannot turn conceal back on in markdown.)
-local function show_markdown_backticks(buf)
-  vim.schedule(function()
-    if not vim.api.nvim_buf_is_valid(buf) or not vim.bo[buf].filetype:find("^markdown") then
-      return
+-- hide the backticks around `inline code`, ``` fences, emphasis markers and link
+-- URLs (revealed only on the cursor line). Keep all of that drawn by dropping the
+-- conceal directives from those queries. conceallevel itself stays on, because
+-- snacks.nvim conceals the LaTeX source under rendered math images.
+local function show_markdown_syntax()
+  require("lazy").load({ plugins = { "nvim-treesitter" } }) -- its queries match its parsers
+  for _, lang in ipairs({ "markdown", "markdown_inline" }) do
+    local src = {}
+    for _, file in ipairs(vim.treesitter.query.get_files(lang, "highlights")) do
+      src[#src + 1] = table.concat(vim.fn.readfile(file), "\n")
     end
-    for _, win in ipairs(vim.fn.win_findbuf(buf)) do
-      if vim.wo[win].conceallevel ~= 0 then
-        vim.wo[win].conceallevel = 0
-      end
+    local query = table.concat(src, "\n"):gsub('%(#set! conceal[_%w]* ".-"%)', "")
+    vim.treesitter.query.set(lang, "highlights", query)
+  end
+  -- Buffers opened before this ran still hold the old query.
+  for buf in pairs(vim.treesitter.highlighter.active) do
+    if vim.bo[buf].filetype:find("^markdown") then
+      vim.treesitter.stop(buf)
+      vim.treesitter.start(buf)
     end
-  end)
+  end
 end
-
-local group = vim.api.nvim_create_augroup("markdown_show_backticks", { clear = true })
-
-vim.api.nvim_create_autocmd({ "FileType", "BufEnter", "BufWinEnter", "WinEnter" }, {
-  group = group,
-  callback = function(ev)
-    show_markdown_backticks(ev.buf)
-  end,
-})
-
-vim.api.nvim_create_autocmd("OptionSet", {
-  group = group,
-  pattern = "conceallevel",
-  callback = function()
-    if vim.v.option_new ~= "0" then
-      show_markdown_backticks(vim.api.nvim_get_current_buf())
-    end
-  end,
-})
+show_markdown_syntax()
